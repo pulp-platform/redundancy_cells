@@ -262,7 +262,9 @@ module ecc_sram_wrap #(
 
     .ecc_out_o       (),
     .ecc_in_i        ( '0 ),
-    .ecc_err_i       ( '0 )
+    .ecc_err_i       ( '0 ),
+
+    .fault_o         ()
   );
 
   always_comb begin : proc_test_req

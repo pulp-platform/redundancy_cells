@@ -425,7 +425,9 @@ module ecc_sram #(
 
     .ecc_out_o       (),
     .ecc_in_i        ( '0 ),
-    .ecc_err_i       ( '0 )
+    .ecc_err_i       ( '0 ),
+
+    .fault_o ()
   );
 
   tc_sram #(
