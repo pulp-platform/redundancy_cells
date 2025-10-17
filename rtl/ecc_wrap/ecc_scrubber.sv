@@ -18,6 +18,7 @@ module ecc_scrubber #(
   parameter bit          UseExternalECC = 0,
   parameter int unsigned DataWidth      = 39,
   parameter int unsigned ProtWidth      = 7,
+  parameter bit          CorrectRead    = 1'b0,
   parameter bit          TmrHs          = 1'b0,
   /// Read latency of the bank, at least 1
   parameter int unsigned Latency        = 1,
@@ -83,6 +84,7 @@ module ecc_scrubber #(
     ecc_scrubber_tmr_part #(
       .BankSize  ( BankSize  ),
       .DataWidth ( DataWidth ),
+      .CorrectRead ( CorrectRead ),
       .Latency   ( Latency   )
     ) tmr_part (
       .clk_i               ( clk_i                ),
@@ -151,6 +153,8 @@ module ecc_scrubber #(
   // pragma translate_off
   initial begin : validate_params
     assert (Latency >= 1) else $fatal(1, "ecc_scrubber: Latency must be at least 1");
+    assert (!CorrectRead || Latency == 1)
+      else $fatal(1, "ecc_scrubber: CorrectRead needs Latency 1");
   end
   // pragma translate_on
 
@@ -159,6 +163,7 @@ endmodule
 module ecc_scrubber_tmr_part #(
   parameter int unsigned BankSize       = 256,
   parameter int unsigned DataWidth      = 39,
+  parameter bit          CorrectRead    = 1'b0,
   parameter int unsigned Latency        = 1
 ) (
   input  logic                        clk_i,
@@ -197,6 +202,9 @@ module ecc_scrubber_tmr_part #(
   logic [$clog2(BankSize)-1:0] scrub_add;
 
   logic [$clog2(BankSize)-1:0] working_add_d, working_add_q, working_add_next;
+  logic [$clog2(BankSize)-1:0] read_add_d, read_add_q;
+  logic                        read_d, read_q;
+  logic                        correcting_read;
 
   logic [$clog2(Latency):0] wait_d, wait_q;
   logic                     intc_wrote_d, intc_wrote_q;
@@ -206,19 +214,35 @@ module ecc_scrubber_tmr_part #(
 
   assign scrub_add = working_add_q;
 
-  assign bank_req_o   = intc_req_i | scrub_req;
+  assign bank_req_o   = intc_req_i | scrub_req | correcting_read;
+
+  assign read_add_d = intc_add_i;
+  assign read_d     = intc_req_i && !intc_we_i;
 
   always_comb begin : proc_bank_assign
     // By default, bank is connected to outside
     bank_we_o    = intc_we_i;
     bank_add_o   = intc_add_i;
     bank_wdata_use_scrub_o = '0;
+    correcting_read = 1'b0;
 
     // If scrubber active and outside is not, do scrub
     if (scrub_req && intc_req_i == 1'b0) begin
       bank_we_o    = scrub_we;
       bank_add_o   = scrub_add;
       bank_wdata_use_scrub_o = '1;
+    end
+
+    // We only try to write once, thereafter the scrubber will get there sometime
+    if (CorrectRead && // Feature is enabled
+        read_q && // last cycle was a read
+        ecc_err_i[0] == 1'b1 && // read had a correctable error
+        intc_req_i == 1'b0 // outside is not requesting
+    ) begin
+      bank_we_o  = 1'b1;
+      bank_add_o = read_add_q;
+      bank_wdata_use_scrub_o = '1;
+      correcting_read = 1'b1;
     end
   end
 
@@ -229,7 +253,7 @@ module ecc_scrubber_tmr_part #(
     working_add_d = working_add_q;
     wait_d        = wait_q;
     intc_wrote_d  = intc_wrote_q;
-    bit_corrected_o = 1'b0;
+    bit_corrected_o = correcting_read;
     uncorrectable_o = 1'b0;
 
     if (state_q == Idle) begin
@@ -242,7 +266,7 @@ module ecc_scrubber_tmr_part #(
       // Request read to scrub
       scrub_req = 1'b1;
       // Request only active if outside is inactive
-      if (intc_req_i == 1'b0) begin
+      if (intc_req_i == 1'b0 && correcting_read == 1'b0) begin
         state_d      = Write;
         wait_d       = Latency - 1;
         intc_wrote_d = 1'b0;
@@ -266,7 +290,7 @@ module ecc_scrubber_tmr_part #(
 
         // INTC interference - retry read and write. A write since the read may have changed the
         // word, the correction of the old data must not overwrite it.
-        if (intc_req_i == 1'b1 || intc_wrote_q) begin
+        if (intc_req_i == 1'b1 || correcting_read == 1'b1 || intc_wrote_q) begin
           state_d = Read;
         end else begin                // Error corrected
           state_d       = Idle;
@@ -318,6 +342,22 @@ module ecc_scrubber_tmr_part #(
       wait_q       <= wait_d;
       intc_wrote_q <= intc_wrote_d;
     end
+  end
+
+  if (CorrectRead) begin : gen_correct_read_sync
+    // Synchronize read address and read signal
+    always_ff @(posedge clk_i or negedge rst_ni) begin : proc_read_sync_ff
+      if(!rst_ni) begin
+        read_add_q <= '0;
+        read_q <= 1'b0;
+      end else begin
+        read_add_q <= read_add_d;
+        read_q <= read_d;
+      end
+    end
+  end else begin
+    assign read_q = '0;
+    assign read_add_q = '0;
   end
 
 endmodule
