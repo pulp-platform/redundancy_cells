@@ -54,6 +54,7 @@ sources:
   - rtl/rel_fifo.sv
   - rtl/rel_rr_arb_tree.sv
   - rtl/rel_spill_register.sv
+  - rtl/rel_edge_detect.sv
     # Level 2
   - rtl/rel_fall_through_register.sv
   - rtl/rel_stream_fifo.sv
@@ -119,6 +120,7 @@ sources:
       - test/tb_ecc_secded.sv
       - test/tb_ecc_sram.sv
       - test/tb_rel_fifo.sv
+      - test/tb_rel_edge_detect.sv
       - test/tb_tmr_voter.sv
       - test/tb_tmr_voter_fail.sv
       - test/tb_tmr_voter_detect.sv

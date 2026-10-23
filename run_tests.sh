@@ -64,3 +64,4 @@ call_vsim tb_ecc_scrubber -GLatency=2
 call_vsim tb_ecc_scrubber -GTmrHs=1
 call_vsim tb_voter_macros
 call_vsim tb_rel_fifo
+call_vsim tb_rel_edge_detect
