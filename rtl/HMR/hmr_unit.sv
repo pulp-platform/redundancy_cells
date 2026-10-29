@@ -251,11 +251,18 @@ module hmr_unit #(
     assign ctrl_faults[1:0] = '0;
   end
 
-  assign tmr_failure_o = |tmr_failure;
-  assign tmr_error_o = |tmr_error;
-  assign dmr_failure_o = |dmr_failure;
+  // One detector per group; every lane carries the same status
+  for (genvar j = 0; j < HsWidth; j++) begin : gen_status_lanes
+    for (genvar i = 0; i < NumTMRGroups; i++) begin : gen_tmr_status
+      assign tmr_failure_o[j][i] = tmr_failure[i];
+      assign tmr_error_o  [j][i] = |tmr_error[i];
+    end
+    for (genvar i = 0; i < NumDMRGroups; i++) begin : gen_dmr_status
+      assign dmr_failure_o[j][i] = dmr_failure[i];
+    end
+  end
 
-  assign redundancy_enable_o = (|core_in_dmr_voted) | (|core_in_tmr_voted);
+  assign redundancy_enable_o = {HsWidth{(|core_in_dmr_voted) | (|core_in_tmr_voted)}};
 
   for (genvar j = 0; j < HsWidth; j++) begin : gen_global_status_tmr_part
     for (genvar i = 0; i < NumCores; i++) begin : gen_global_status
