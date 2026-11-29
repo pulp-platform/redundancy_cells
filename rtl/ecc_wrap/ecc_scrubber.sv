@@ -140,7 +140,7 @@ module ecc_scrubber #(
 
       end else begin                  // Correctable Error
         // Write corrected version
-        scrub_req = 1'b1;
+        scrub_req = !intc_wrote_q;
         scrub_we  = 1'b1;
 
         // INTC interference - retry read and write. A write since the read may have changed the
