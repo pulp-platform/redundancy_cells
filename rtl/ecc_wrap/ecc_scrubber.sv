@@ -174,6 +174,8 @@ module ecc_scrubber #(
 
 endmodule
 
+(* no_ungroup *)
+(* no_boundary_optimization *)
 (* keep_redundancy *)
 module ecc_scrubber_tmr_part #(
   parameter int unsigned BankSize       = 256,
