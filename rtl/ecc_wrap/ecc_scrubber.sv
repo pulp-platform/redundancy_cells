@@ -41,7 +41,7 @@ module ecc_scrubber #(
 
   // Output directly to bank
   output logic [TmrHsWidth-1:0]                       bank_req_o,
-  input  logic [TmrHsWidth-1:0]                       bank_gnt_i,
+  input  logic [TmrHsWidth-1:0]                       bank_gnt_i, // Tie to '1 if always ready
   output logic [TmrHsWidth-1:0]                       bank_we_o,
   output logic [TmrHsWidth-1:0][$clog2(BankSize)-1:0] bank_add_o,
   output logic                 [       DataWidth-1:0] bank_wdata_o,
@@ -224,7 +224,7 @@ module ecc_scrubber_tmr_part #(
   assign bank_req_o   = intc_req_i | scrub_req | correcting_read;
 
   assign read_add_d = intc_add_i;
-  assign read_d     = intc_req_i && !intc_we_i;
+  assign read_d     = intc_req_i && !intc_we_i && bank_gnt_i;
 
   assign intc_gnt_o = bank_gnt_i;
 
@@ -262,7 +262,7 @@ module ecc_scrubber_tmr_part #(
     working_add_d = working_add_q;
     wait_d        = wait_q;
     intc_wrote_d  = intc_wrote_q;
-    bit_corrected_o = correcting_read;
+    bit_corrected_o = correcting_read && bank_gnt_i;
     uncorrectable_o = 1'b0;
 
     if (state_q == Idle) begin
@@ -301,8 +301,8 @@ module ecc_scrubber_tmr_part #(
         // word, the correction of the old data must not overwrite it.
         if (intc_req_i == 1'b1 || correcting_read == 1'b1 || intc_wrote_q) begin
           state_d = Read;
-        end else if (bank_gnt_i == 1'b0) begin // Wait for grant
-          state_d = Write; // stay in write state
+        end else if (bank_gnt_i == 1'b0) begin // Not granted, read data may not be held
+          state_d = Read;
         end else begin                // Error corrected
           state_d       = Idle;
           working_add_d = (working_add_q + 1) % BankSize; // increment address
