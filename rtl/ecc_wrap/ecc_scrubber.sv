@@ -67,6 +67,10 @@ module ecc_scrubber #(
   logic [TmrHsWidth-1:0][1:0][2:0] alt_state_sync;
   logic [TmrHsWidth-1:0][$clog2(BankSize)-1:0] working_add_sync;
   logic [TmrHsWidth-1:0][1:0][$clog2(BankSize)-1:0] alt_working_add_sync;
+  logic [TmrHsWidth-1:0][$clog2(Latency):0] wait_sync;
+  logic [TmrHsWidth-1:0][1:0][$clog2(Latency):0] alt_wait_sync;
+  logic [TmrHsWidth-1:0] intc_wrote_sync;
+  logic [TmrHsWidth-1:0][1:0] alt_intc_wrote_sync;
 
   logic [DataWidth+3-1:0] faults;
   assign fault_o = |faults;
@@ -82,6 +86,8 @@ module ecc_scrubber #(
     for (genvar j = 0; j < 2; j++) begin : gen_alt_sync
       assign alt_state_sync[i][j]       = state_sync[(i + j + 1) % TmrHsWidth];
       assign alt_working_add_sync[i][j] = working_add_sync[(i + j + 1) % TmrHsWidth];
+      assign alt_wait_sync[i][j]        = wait_sync[(i + j + 1) % TmrHsWidth];
+      assign alt_intc_wrote_sync[i][j]  = intc_wrote_sync[(i + j + 1) % TmrHsWidth];
     end
     ecc_scrubber_tmr_part #(
       .BankSize  ( BankSize  ),
@@ -111,6 +117,10 @@ module ecc_scrubber #(
       .alt_state_sync_i       (alt_state_sync[i]),
       .working_add_sync_o     (working_add_sync[i]),
       .alt_working_add_sync_i (alt_working_add_sync[i]),
+      .wait_sync_o            (wait_sync[i]),
+      .alt_wait_sync_i        (alt_wait_sync[i]),
+      .intc_wrote_sync_o      (intc_wrote_sync[i]),
+      .alt_intc_wrote_sync_i  (alt_intc_wrote_sync[i]),
       .fault_o             (faults[i])
     );
   end
@@ -196,6 +206,10 @@ module ecc_scrubber_tmr_part #(
   input  logic [1:0][2:0]                  alt_state_sync_i,
   output logic      [$clog2(BankSize)-1:0] working_add_sync_o,
   input  logic [1:0][$clog2(BankSize)-1:0] alt_working_add_sync_i,
+  output logic      [$clog2(Latency):0]    wait_sync_o,
+  input  logic [1:0][$clog2(Latency):0]    alt_wait_sync_i,
+  output logic                             intc_wrote_sync_o,
+  input  logic [1:0]                       alt_intc_wrote_sync_i,
 
   output logic fault_o
 );
@@ -213,10 +227,10 @@ module ecc_scrubber_tmr_part #(
   logic                        read_d, read_q;
   logic                        correcting_read;
 
-  logic [$clog2(Latency):0] wait_d, wait_q;
-  logic                     intc_wrote_d, intc_wrote_q;
+  logic [$clog2(Latency):0] wait_d, wait_q, wait_next;
+  logic                     intc_wrote_d, intc_wrote_q, intc_wrote_next;
 
-  logic [1:0] faults;
+  logic [3:0] faults;
   assign fault_o = |faults;
 
   assign scrub_add = working_add_q;
@@ -335,6 +349,26 @@ module ecc_scrubber_tmr_part #(
     .fault_detected_o ( faults[1]               )
   );
 
+  assign wait_sync_o = wait_next;
+  bitwise_TMR_voter_fail #(
+    .DataWidth($clog2(Latency)+1)
+  ) i_wait_voter (
+    .a_i            ( wait_next               ),
+    .b_i            ( alt_wait_sync_i[0]   ),
+    .c_i            ( alt_wait_sync_i[1]   ),
+    .majority_o     ( wait_q          ),
+    .fault_detected_o ( faults[2]               )
+  );
+
+  assign intc_wrote_sync_o = intc_wrote_next;
+  TMR_voter_fail i_intc_wrote_voter (
+    .a_i            ( intc_wrote_next               ),
+    .b_i            ( alt_intc_wrote_sync_i[0]   ),
+    .c_i            ( alt_intc_wrote_sync_i[1]   ),
+    .majority_o     ( intc_wrote_q          ),
+    .fault_detected_o ( faults[3]               )
+  );
+
   always_ff @(posedge clk_i or negedge rst_ni) begin : proc_ff
     if(!rst_ni) begin
       state_next <= Idle;
@@ -347,11 +381,11 @@ module ecc_scrubber_tmr_part #(
 
   always_ff @(posedge clk_i or negedge rst_ni) begin : proc_wait
     if(!rst_ni) begin
-      wait_q       <= '0;
-      intc_wrote_q <= 1'b0;
+      wait_next       <= '0;
+      intc_wrote_next <= 1'b0;
     end else begin
-      wait_q       <= wait_d;
-      intc_wrote_q <= intc_wrote_d;
+      wait_next       <= wait_d;
+      intc_wrote_next <= intc_wrote_d;
     end
   end
 
