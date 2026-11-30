@@ -14,10 +14,13 @@
 // TODO: INTC interference currently untested
 
 module tb_ecc_scrubber #(
-  parameter int unsigned DataWidth = 39
+  parameter int unsigned DataWidth = 39,
+  parameter int unsigned Latency   = 1,
+  parameter bit          TmrHs     = 1'b0
 );
   localparam int unsigned BankSize = 256;
   localparam int unsigned UseExternalECC = 0;
+  localparam int unsigned HsWidth = TmrHs ? 3 : 1;
 
   localparam int unsigned RunCycles = 100000;
   localparam int unsigned ProtectBits = $clog2(DataWidth)+2;
@@ -150,7 +153,7 @@ module tb_ecc_scrubber #(
     scrub_trigger = 1'b0;
     cycle_end();
     if (bank_req && !bank_we) begin
-      @(posedge clk)
+      repeat (Latency) @(posedge clk);
       cycle_start();
       if (stimuli.error) begin
         bank_rdata    = stimuli.get_data() ^ stimuli.get_inject();
@@ -169,25 +172,34 @@ module tb_ecc_scrubber #(
    *  Device Under Test  *
    ***********************/
 
+  logic [HsWidth-1:0]                       bank_req_hs, bank_we_hs;
+  logic [HsWidth-1:0][$clog2(BankSize)-1:0] bank_add_hs;
+
+  assign bank_req = bank_req_hs[0];
+  assign bank_we  = bank_we_hs[0];
+  assign bank_add = bank_add_hs[0];
+
   ecc_scrubber #(
     .BankSize      (BankSize),
-    .UseExternalECC(UseExternalECC)
+    .UseExternalECC(UseExternalECC),
+    .TmrHs         (TmrHs),
+    .Latency       (Latency)
   ) i_dut (
     .clk_i            ( clk             ),
     .rst_ni           ( rst_n           ),
     .scrub_trigger_i  ( scrub_trigger   ),
     .bit_corrected_o  ( bit_corrections ),
     .uncorrectable_o  (),
-    .intc_req_i       ( intc_req        ),
+    .intc_req_i       ( {HsWidth{intc_req}} ),
     .intc_gnt_o       (),
-    .intc_we_i        ( intc_we         ),
-    .intc_add_i       ( intc_add        ),
+    .intc_we_i        ( {HsWidth{intc_we}} ),
+    .intc_add_i       ( {HsWidth{intc_add}} ),
     .intc_wdata_i     ( intc_wdata      ),
     .intc_rdata_o     ( intc_rdata      ),
-    .bank_req_o       ( bank_req        ),
-    .bank_gnt_i       ( 1'b1            ),
-    .bank_we_o        ( bank_we         ),
-    .bank_add_o       ( bank_add        ),
+    .bank_req_o       ( bank_req_hs     ),
+    .bank_gnt_i       ( '1              ),
+    .bank_we_o        ( bank_we_hs      ),
+    .bank_add_o       ( bank_add_hs     ),
     .bank_wdata_o     ( bank_wdata      ),
     .bank_rdata_i     ( bank_rdata      ),
     .ecc_out_o        (                 ),
@@ -214,7 +226,7 @@ module tb_ecc_scrubber #(
       cycle_start();
       cycle_end();
       tmp_add = bank_add;
-      @(posedge clk)
+      repeat (Latency) @(posedge clk);
       cycle_start();
       cycle_end();
       if (bank_req && bank_we) begin
