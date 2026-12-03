@@ -25,9 +25,10 @@ MAX_PARITY_WIDTH = 20
 
 # (data width, parity width); parity width None selects min_ecc(data width)
 DEFAULT_SIZES = [
-    (1, None), (4, None), (7, None), (9, None), (10, None), (13, None), (18, None), (20, None),
-    (28, None), (32, None), (38, None), (41, None), (49, None), (64, None), (97, None),
-    (126, None), (128, None), (137, None),
+    (1, None), (2, None), (3, None), (4, None), (7, None), (9, None), (10, None), (11, None),
+    (12, None), (13, None), (18, None), (20, None), (28, None), (32, None), (37, None), (38, None),
+    (41, None), (49, None), (64, None), (97, None), (126, None), (128, None), (137, None),
+    (158, None), (231, None), (338, None), (357, None),
 ]
 
 PKG = pathlib.Path(__file__).resolve().parent.parent / "rtl" / "hsiao_ecc" / "hsiao_ecc_pkg.sv"
