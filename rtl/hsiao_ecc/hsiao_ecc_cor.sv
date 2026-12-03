@@ -27,6 +27,13 @@ module hsiao_ecc_cor import hsiao_ecc_pkg::*; #(
 
   localparam bit [MaxParityWidth-1:0][ MaxTotalWidth-1:0] HsiaoCodes =
                                                           hsiao_matrix(DataWidth, ProtWidth);
+
+  // Untabled sizes cost a matrix search per instance at elaboration
+  if (!hsiao_tabled(DataWidth, ProtWidth)) begin : gen_hsiao_search_info
+    $info("hsiao_ecc_cor: %0d/%0d not in util/gen_hsiao_tables.py, searched at elaboration",
+          DataWidth, ProtWidth);
+  end
+
   localparam bit [ MaxTotalWidth-1:0][MaxParityWidth-1:0] CorrCodes  =
                                           transpose(HsiaoCodes, ProtWidth, TotalWidth);
 
