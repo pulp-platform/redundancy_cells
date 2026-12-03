@@ -26,6 +26,12 @@ module hsiao_ecc_enc import hsiao_ecc_pkg::*; #(
   localparam bit [MaxParityWidth-1:0][MaxTotalWidth-1:0] HsiaoCodes =
                                                          hsiao_matrix(DataWidth, ProtWidth);
 
+  // Untabled sizes cost a matrix search per instance at elaboration
+  if (!hsiao_tabled(DataWidth, ProtWidth)) begin : gen_hsiao_search_info
+    $info("hsiao_ecc_enc: %0d/%0d not in util/gen_hsiao_tables.py, searched at elaboration",
+          DataWidth, ProtWidth);
+  end
+
   always_comb begin : proc_encode
     out[DataWidth-1:0] = in;
     for (int unsigned i = 0; i < ProtWidth; i++) begin

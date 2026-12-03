@@ -95,7 +95,7 @@ def hsiao_matrix(k, m):
 
 
 def render(sizes):
-    decls, lookup = [], []
+    decls, lookup, tabled = [], [], []
     for n, (k, m) in enumerate(sizes):
         rows = hsiao_matrix(k, m)
         name = f"HsiaoCodes{k}x{m}"
@@ -104,7 +104,9 @@ def render(sizes):
         cond = "if     " if n == 0 else "else if"
         lookup.append(
             f"      {cond} (k == {k:3d} && m == {m}) existing[i][{k-1:3d}:0] = {name}[i];")
-    return {"tables": "\n".join(decls), "lookup": "\n".join(lookup)}
+        tabled.append(f"(k == {k:3d} && m == {m})")
+    return {"tables": "\n".join(decls), "lookup": "\n".join(lookup),
+            "tabled": "    return " + " ||\n           ".join(tabled) + ";"}
 
 
 def update(text, regions):
