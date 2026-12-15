@@ -52,7 +52,8 @@ addrmap hmr_core {
             name = "sp_store";
             desc = "Stack Pointer";
             sw = rw;
-            hw = r;
+            hw = rw;
+            we = true;
             swmod = true;
         } sp_store[31:0] = 0x0;
     };

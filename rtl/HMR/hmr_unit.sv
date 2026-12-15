@@ -411,7 +411,34 @@ module hmr_unit #(
     end
     assign mismatches_vote_err = '0;
   end
-  assign ctrl_faults[$high(ctrl_faults)] = |mismatches_vote_err;
+
+  // Repaired like the mismatch counters; the lane controllers use the voted value, so flipped
+  // copies cannot set the cores back before the resync frame is saved.
+  logic [NumCores-1:0][31:0] sp_store_voted;
+  logic [NumCores-1:0]       sp_store_vote_err;
+
+  if (TmrInternals) begin : gen_sp_store_voter
+    for (genvar i = 0; i < NumCores; i++) begin : gen_core
+      logic [2:0] error_cba;
+      bitwise_TMR_voter #(
+        .DataWidth ( 32 )
+      ) i_sp_store_voter (
+        .a_i         ( core_config_reg2hw[0][i].sp_store.sp_store.value ),
+        .b_i         ( core_config_reg2hw[1][i].sp_store.sp_store.value ),
+        .c_i         ( core_config_reg2hw[2][i].sp_store.sp_store.value ),
+        .majority_o  ( sp_store_voted[i] ),
+        .error_o     (),
+        .error_cba_o ( error_cba )
+      );
+      assign sp_store_vote_err[i] = |error_cba;
+    end
+  end else begin : gen_no_sp_store_voter
+    for (genvar i = 0; i < NumCores; i++) begin : gen_core
+      assign sp_store_voted[i] = core_config_reg2hw[0][i].sp_store.sp_store.value;
+    end
+    assign sp_store_vote_err = '0;
+  end
+  assign ctrl_faults[$high(ctrl_faults)] = |mismatches_vote_err | |sp_store_vote_err;
 
   for (genvar j = 0; j < HsWidth; j++) begin : gen_core_regs_tmr_part
 
@@ -460,7 +487,9 @@ module hmr_unit #(
         core_config_hw2reg[j][i].current_mode.rd_ack = core_config_reg2hw[j][i].current_mode.req &&
                                                   !core_config_reg2hw[j][i].current_mode.req_is_wr;
       end
-      assign sp_store_is_zero[j][i] = core_config_reg2hw[j][i].sp_store.sp_store.value == '0;
+      assign core_config_hw2reg[j][i].sp_store.sp_store.next = sp_store_voted[i];
+      assign core_config_hw2reg[j][i].sp_store.sp_store.we   = TmrInternals;
+      assign sp_store_is_zero[j][i] = sp_store_voted[i] == '0;
       assign sp_store_will_be_zero[j][i] = core_config_reg2hw[j][i].sp_store.sp_store.swmod &&
                                         core_register_reqs[j][i].pwdata == '0;
     end
