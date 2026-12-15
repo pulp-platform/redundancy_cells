@@ -303,8 +303,7 @@ module ecc_scrubber_tmr_part #(
         intc_wrote_d = intc_wrote_q | (intc_req_i & intc_we_i);
 
       end else if (ecc_err_i[0] == 1'b0) begin   // No correctable Error
-        // Return to idle state
-        state_d       = Idle;
+        state_d       = scrub_trigger_i ? Read : Idle;
         working_add_d = (working_add_q + 1) % BankSize; // increment address
         uncorrectable_o = ecc_err_i[1];
 
