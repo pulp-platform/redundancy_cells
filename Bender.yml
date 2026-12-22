@@ -117,6 +117,7 @@ sources:
   - target: test
     files:
       - test/tb_ecc_scrubber.sv
+      - test/tb_hmr_tmr_ctrl.sv
       - test/tb_ecc_secded.sv
       - test/tb_ecc_sram.sv
       - test/tb_rel_fifo.sv
