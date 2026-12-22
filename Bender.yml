@@ -123,6 +123,7 @@ sources:
       - test/tb_rel_fifo.sv
       - test/tb_rel_edge_detect.sv
       - test/tb_resp_suppress.sv
+      - test/tb_resp_suppress_tmr.sv
       - test/tb_hmr_unit_tmr.sv
       - test/tb_tmr_voter.sv
       - test/tb_tmr_voter_fail.sv
