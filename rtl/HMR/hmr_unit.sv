@@ -54,6 +54,9 @@ module hmr_unit #(
   parameter  type         rapid_recovery_t = logic,
   /// Triplicate internal control for reliability
   parameter  bit          TmrInternals     = 1'b1,
+  /// tmr_resynch_req_o: 0 = one-cycle pulse, 1 = level, held while the TMR resync is pending
+  /// (from the mismatch until software writes sp_store)
+  parameter  bit          TmrResynchReqLevel = 1'b0,
   // Local parameters depending on the above ones
   /// Number of TMR groups (virtual TMR cores)
   localparam int unsigned NumTMRGroups   = (TMRFixed || TMRSupported) ? NumCores/3 : 1,
@@ -592,7 +595,8 @@ module hmr_unit #(
           .InterleaveGrps ( InterleaveGrps ),
           .DefaultInTMR   ( 1'b0           ),
           .RapidRecovery  ( RapidRecovery  ),
-          .SyncRegStates  ( TmrInternals   )
+          .SyncRegStates  ( TmrInternals   ),
+          .SwResynchReqLevel ( TmrResynchReqLevel )
         ) i_tmr_ctrl (
           .clk_i,
           .rst_ni,
