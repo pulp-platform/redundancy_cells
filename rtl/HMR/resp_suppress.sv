@@ -66,11 +66,14 @@ module resp_suppress #(
     be_d = be_q;
     if (ctrl_setback_i) begin
       block_d = 1'b1;
-      latent_req_d = req_i & ~gnt_i;
-      we_d = we_i;
-      addr_d = addr_i;
-      data_d = data_i;
-      be_d = be_i;
+      // Keep an ungranted request on the bus; a held setback must not replace it
+      if (!latent_req_q) begin
+        latent_req_d = req_o & ~gnt_i;
+        we_d = we_i;
+        addr_d = addr_i;
+        data_d = data_i;
+        be_d = be_i;
+      end
     end else if (outstanding_q == 0 && !latent_req_q) begin
       block_d = 1'b0;
     end
