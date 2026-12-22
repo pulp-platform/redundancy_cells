@@ -76,5 +76,6 @@ call_vsim tb_voter_macros
 call_vsim tb_rel_fifo
 call_vsim tb_rel_edge_detect
 call_vsim tb_resp_suppress
+call_vsim tb_resp_suppress_tmr
 call_vsim tb_hmr_unit_tmr
 call_vsim tb_hmr_unit_tmr -GResynchLevel=1
