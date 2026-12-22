@@ -71,6 +71,7 @@ module hmr_dmr_ctrl
   hmr_dmr_regs_reg_pkg::hmr_dmr__in_t dmr_hw2reg;
 
   dmr_mode_e dmr_red_mode_d, dmr_red_mode_q_int, dmr_red_mode_q;
+  logic      unused_state, sync_reg_fault;
 
   assign grp_in_independent_o = dmr_red_mode_q == NON_DMR;
   assign rapid_recovery_en_o = dmr_reg2hw.dmr_config.rapid_recovery.value && RapidRecovery;
@@ -133,10 +134,13 @@ module hmr_dmr_ctrl
     recovery_request_o = 1'b0;
     resynch_req = 1'b0;
     synch_req = 1'b0;
+    unused_state = 1'b0;
 
     dmr_hw2reg.dmr_config.force_recovery.we = force_recovery_qe_i;
 
     case (dmr_red_mode_q)
+      NON_DMR: ;
+
       DMR_RUN: begin
         // If forced execute recovery
         if (dmr_reg2hw.dmr_config.force_recovery.value && RapidRecovery &&
@@ -165,8 +169,11 @@ module hmr_dmr_ctrl
         end
       end
 
-      // Default: do nothing
-      default: ;
+      // Unused encoding: return to the reset state
+      default: begin
+        unused_state = 1'b1;
+        dmr_red_mode_d = DefaultDMRMode;
+      end
     endcase
 
     // Logic to switch in and out of DMR
@@ -233,11 +240,12 @@ module hmr_dmr_ctrl
       .b_i              ( sync_reg_i[1] ),
       .c_i              ( sync_reg_o ),
       .majority_o       ( sync_reg_voted ),
-      .fault_detected_o ( fault_o )
+      .fault_detected_o ( sync_reg_fault )
     );
   end else begin : gen_no_vote_regs
     assign sync_reg_voted = sync_reg_o;
-    assign fault_o = 1'b0;
+    assign sync_reg_fault = 1'b0;
   end
+  assign fault_o = sync_reg_fault | unused_state;
 
 endmodule

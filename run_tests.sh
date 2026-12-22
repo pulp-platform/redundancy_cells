@@ -59,6 +59,10 @@ call_vsim -GDataWidth=8 tb_ecc_secded
 call_vsim -GDataWidth=16 tb_ecc_secded
 call_vsim -GDataWidth=32 tb_ecc_secded
 call_vsim -GDataWidth=64 tb_ecc_secded
+for fixed in 0 1; do
+  call_vsim tb_hmr_dmr_ctrl -GDMRFixed=$fixed -GSyncRegStates=0
+  call_vsim tb_hmr_dmr_ctrl -GDMRFixed=$fixed -GSyncRegStates=1
+done
 call_vsim tb_ecc_scrubber
 call_vsim tb_ecc_scrubber -GLatency=2
 call_vsim tb_ecc_scrubber -GTmrHs=1
