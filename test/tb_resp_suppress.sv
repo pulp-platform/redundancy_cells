@@ -48,7 +48,10 @@ module tb_resp_suppress #(
     .we_o           (          ),
     .addr_o         ( addr_b   ),
     .data_o         (          ),
-    .be_o           (          )
+    .be_o           (          ),
+    .sync_reg_o     (          ),
+    .sync_reg_i     ( '0       ),
+    .fault_o        (          )
   );
 
   // Bus: grants while gnt_en is set, responds Latency cycles after the grant

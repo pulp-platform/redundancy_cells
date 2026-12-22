@@ -10,10 +10,18 @@
 //
 // Suppress the r_valid if set back
 
+`include "common_cells/registers.svh"
+
 module resp_suppress #(
   parameter int unsigned NumOutstanding = 2,
   parameter int unsigned AW = 32,
-  parameter int unsigned DW = 32
+  parameter int unsigned DW = 32,
+  /// Vote the state with the other 2 copies (sync_reg_i) and repair it
+  parameter bit          SyncRegStates = 1'b0,
+  localparam int unsigned CntWidth  = $clog2(NumOutstanding+1),
+  localparam int unsigned CtrlWidth = CntWidth + 2,
+  localparam int unsigned ReqWidth  = 1 + AW + DW + DW/8,
+  localparam int unsigned SyncWidth = CtrlWidth + ReqWidth
 ) (
   input  logic clk_i,
   input  logic rst_ni,
@@ -34,10 +42,15 @@ module resp_suppress #(
   output logic            we_o,
   output logic [AW  -1:0] addr_o,
   output logic [DW  -1:0] data_o,
-  output logic [DW/8-1:0] be_o
+  output logic [DW/8-1:0] be_o,
+
+  output logic      [SyncWidth-1:0] sync_reg_o,
+  /// Tie to '0 if SyncRegStates is 0
+  input  logic [1:0][SyncWidth-1:0] sync_reg_i,
+  output logic                      fault_o
 );
 
-  logic [$clog2(NumOutstanding+1)-1:0] outstanding_d, outstanding_q;
+  logic [CntWidth-1:0] outstanding_d, outstanding_q;
   logic block_d, block_q;
   logic latent_req_d, latent_req_q;
   logic we_d, we_q;
@@ -79,24 +92,52 @@ module resp_suppress #(
     end
   end
 
-  always_ff @( posedge clk_i or negedge rst_ni ) begin : proc_ff
-    if (!rst_ni) begin
-      outstanding_q <= '0;
-      block_q <= '0;
-      latent_req_q <= '0;
-      we_q <= '0;
-      addr_q <= '0;
-      data_q <= '0;
-      be_q <= '0;
-    end else begin
-      outstanding_q <= outstanding_d;
-      block_q <= block_d;
-      latent_req_q <= latent_req_d;
-      we_q <= we_d;
-      addr_q <= addr_d;
-      data_q <= data_d;
-      be_q <= be_d;
-    end
+  logic                 capture;
+  logic [CtrlWidth-1:0] ctrl_d, ctrl_ff, ctrl_voted;
+  logic [ReqWidth-1:0]  req_d, req_ff, req_voted;
+  logic                 ctrl_fault, req_fault;
+
+  assign capture = ctrl_setback_i & ~latent_req_q;
+  assign ctrl_d  = {outstanding_d, block_d, latent_req_d};
+  assign req_d   = {we_d, addr_d, data_d, be_d};
+
+  `FF(ctrl_ff, ctrl_d, '0, clk_i, rst_ni)
+  // Load only on a capture or a repair, so that synthesis can gate the clock
+  `FFL(req_ff, req_d, capture | req_fault, '0, clk_i, rst_ni)
+
+  assign sync_reg_o = {ctrl_ff, req_ff};
+
+  if (SyncRegStates) begin : gen_vote_state
+    // The registers load the voted state, thus the next clock repairs a copy
+    bitwise_TMR_voter_fail #(
+      .DataWidth ( CtrlWidth ),
+      .VoterType ( 1         )
+    ) i_ctrl_voter (
+      .a_i              ( ctrl_ff                            ),
+      .b_i              ( sync_reg_i[0][SyncWidth-1-:CtrlWidth] ),
+      .c_i              ( sync_reg_i[1][SyncWidth-1-:CtrlWidth] ),
+      .majority_o       ( ctrl_voted                         ),
+      .fault_detected_o ( ctrl_fault                         )
+    );
+    bitwise_TMR_voter_fail #(
+      .DataWidth ( ReqWidth ),
+      .VoterType ( 1        )
+    ) i_req_voter (
+      .a_i              ( req_ff                    ),
+      .b_i              ( sync_reg_i[0][ReqWidth-1:0] ),
+      .c_i              ( sync_reg_i[1][ReqWidth-1:0] ),
+      .majority_o       ( req_voted                 ),
+      .fault_detected_o ( req_fault                 )
+    );
+  end else begin : gen_no_vote_state
+    assign ctrl_voted = ctrl_ff;
+    assign req_voted  = req_ff;
+    assign ctrl_fault = 1'b0;
+    assign req_fault  = 1'b0;
   end
+
+  assign fault_o = ctrl_fault | req_fault;
+  assign {outstanding_q, block_q, latent_req_q} = ctrl_voted;
+  assign {we_q, addr_q, data_q, be_q}           = req_voted;
 
 endmodule
