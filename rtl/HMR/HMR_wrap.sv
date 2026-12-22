@@ -410,7 +410,11 @@ module HMR_wrap
       .we_o      (),
       .addr_o    (sys_instr_addr_o[i]),
       .data_o    (),
-      .be_o      ()
+      .be_o      (),
+
+      .sync_reg_o (),
+      .sync_reg_i ('0),
+      .fault_o    ()
     );
     resp_suppress #(
       .AW (32),
@@ -435,7 +439,11 @@ module HMR_wrap
       .we_o      (sys_data_wen_o    [i]),
       .addr_o    (sys_data_add_o    [i]),
       .data_o    (sys_data_wdata_o  [i]),
-      .be_o      (sys_data_be_o     [i])
+      .be_o      (sys_data_be_o     [i]),
+
+      .sync_reg_o (),
+      .sync_reg_i ('0),
+      .fault_o    ()
     );
   end
 
