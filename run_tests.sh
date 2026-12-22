@@ -43,6 +43,10 @@ call_vsim tb_tmr_voter_detect
 call_vsim tb_tmr_word_voter
 call_vsim tb_bitwise_tmr_voter
 call_vsim tb_bitwise_tmr_voter_fail
+for fixed in 0 1; do
+  call_vsim tb_hmr_tmr_ctrl -GTMRFixed=$fixed -GSyncRegStates=0
+  call_vsim tb_hmr_tmr_ctrl -GTMRFixed=$fixed -GSyncRegStates=1
+done
 call_vsim tb_ecc_sram -voptargs="+acc=nr"
 # Read-modify-write cuts and bank latency, both ECC modes
 for cuts in 0 1 2; do
