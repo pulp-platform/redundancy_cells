@@ -37,7 +37,7 @@ module resp_suppress #(
   output logic [DW/8-1:0] be_o
 );
 
-  logic [$clog2(NumOutstanding)-1:0] outstanding_d, outstanding_q;
+  logic [$clog2(NumOutstanding+1)-1:0] outstanding_d, outstanding_q;
   logic block_d, block_q;
   logic latent_req_d, latent_req_q;
   logic we_d, we_q;
