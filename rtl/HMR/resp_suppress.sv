@@ -37,7 +37,7 @@ module resp_suppress #(
   output logic [DW/8-1:0] be_o
 );
 
-  logic [$clog2(NumOutstanding)-1:0] outstanding_d, outstanding_q;
+  logic [$clog2(NumOutstanding+1)-1:0] outstanding_d, outstanding_q;
   logic block_d, block_q;
   logic latent_req_d, latent_req_q;
   logic we_d, we_q;
@@ -48,9 +48,10 @@ module resp_suppress #(
   assign outstanding_d = outstanding_q + (req_o & gnt_i ? 1 : 0) - (r_valid_i ? 1 : 0);
 
   assign r_valid_o = block_q || latent_req_q ? 1'b0 : r_valid_i;
-  assign gnt_o = latent_req_q ? 1'b0 : gnt_i;
+  // While blocking, new requests stall: a response to them would be suppressed
+  assign gnt_o = latent_req_q || block_q ? 1'b0 : gnt_i;
 
-  assign req_o = req_i | latent_req_q;
+  assign req_o = latent_req_q | (req_i & ~block_q);
   assign we_o = latent_req_q ? we_q : we_i;
   assign addr_o = latent_req_q ? addr_q : addr_i;
   assign data_o = latent_req_q ? data_q : data_i;
@@ -65,11 +66,14 @@ module resp_suppress #(
     be_d = be_q;
     if (ctrl_setback_i) begin
       block_d = 1'b1;
-      latent_req_d = req_i & ~gnt_i;
-      we_d = we_i;
-      addr_d = addr_i;
-      data_d = data_i;
-      be_d = be_i;
+      // Keep an ungranted request on the bus; a held setback must not replace it
+      if (!latent_req_q) begin
+        latent_req_d = req_o & ~gnt_i;
+        we_d = we_i;
+        addr_d = addr_i;
+        data_d = data_i;
+        be_d = be_i;
+      end
     end else if (outstanding_q == 0 && !latent_req_q) begin
       block_d = 1'b0;
     end
