@@ -232,8 +232,10 @@ module ecc_scrubber_tmr_part #(
   logic [$clog2(Latency):0] wait_d, wait_q, wait_next;
   logic                     intc_wrote_d, intc_wrote_q, intc_wrote_next;
 
-  logic [3:0] faults;
+  logic [4:0] faults;
+  logic       unused_state;
   assign fault_o = |faults;
+  assign faults[4] = unused_state;
 
   assign scrub_add = working_add_q;
 
@@ -280,6 +282,7 @@ module ecc_scrubber_tmr_part #(
     intc_wrote_d  = intc_wrote_q;
     bit_corrected_o = correcting_read && bank_gnt_i;
     uncorrectable_o = 1'b0;
+    unused_state  = 1'b0;
 
     if (state_q == Idle) begin
       // Switch to read state if triggered to scrub
@@ -324,6 +327,9 @@ module ecc_scrubber_tmr_part #(
           bit_corrected_o = 1'b1;
         end
       end
+    end else begin                    // Unused encoding: return to the reset state
+      unused_state = 1'b1;
+      state_d      = Idle;
     end
   end
 
