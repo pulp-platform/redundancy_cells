@@ -78,6 +78,7 @@ module hmr_tmr_ctrl #(
   hmr_tmr_regs_reg_pkg::hmr_tmr__in_t tmr_hw2reg;
 
   tmr_mode_e tmr_red_mode_d, tmr_red_mode_q_int, tmr_red_mode_q;
+  logic      unused_state, sync_reg_fault;
 
   assign grp_in_independent_o = tmr_red_mode_q == NON_TMR;
   assign tmr_resynch_req_o = tmr_red_mode_q == TMR_UNLOAD;
@@ -147,10 +148,13 @@ module hmr_tmr_ctrl #(
     recovery_request_o = 1'b0;
     resynch_req = 1'b0;
     synch_req = 1'b0;
+    unused_state = 1'b0;
 
     tmr_hw2reg.tmr_config.force_resynch.we = force_resynch_qe_i;
 
     case (tmr_red_mode_q)
+      NON_TMR: ;
+
       TMR_RUN: begin
         // If forced execute resynchronization
         if (tmr_reg2hw.tmr_config.force_resynch.value) begin
@@ -212,8 +216,11 @@ module hmr_tmr_ctrl #(
         end
       end
 
-      // Default: do nothing
-      default: ;
+      // Unused encoding: return to the reset state
+      default: begin
+        unused_state = 1'b1;
+        tmr_red_mode_d = DefaultTMRMode;
+      end
 
     endcase
 
@@ -285,12 +292,13 @@ module hmr_tmr_ctrl #(
       .b_i(sync_reg_i[1]),
       .c_i(sync_reg_o),
       .majority_o(sync_reg_voted),
-      .fault_detected_o(fault_o)
+      .fault_detected_o(sync_reg_fault)
     );
   end else begin : gen_pass_through
     assign sync_reg_voted = sync_reg_o;
-    assign fault_o = 1'b0;
+    assign sync_reg_fault = 1'b0;
   end
+  assign fault_o = sync_reg_fault | unused_state;
 
   `ifdef TARGET_SIMULATION
   // Debug prints
