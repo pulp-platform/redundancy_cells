@@ -48,9 +48,10 @@ module resp_suppress #(
   assign outstanding_d = outstanding_q + (req_o & gnt_i ? 1 : 0) - (r_valid_i ? 1 : 0);
 
   assign r_valid_o = block_q || latent_req_q ? 1'b0 : r_valid_i;
-  assign gnt_o = latent_req_q ? 1'b0 : gnt_i;
+  // While blocking, new requests stall: a response to them would be suppressed
+  assign gnt_o = latent_req_q || block_q ? 1'b0 : gnt_i;
 
-  assign req_o = req_i | latent_req_q;
+  assign req_o = latent_req_q | (req_i & ~block_q);
   assign we_o = latent_req_q ? we_q : we_i;
   assign addr_o = latent_req_q ? addr_q : addr_i;
   assign data_o = latent_req_q ? data_q : data_i;
