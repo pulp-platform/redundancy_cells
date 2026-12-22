@@ -17,7 +17,9 @@ module hmr_tmr_ctrl #(
   parameter bit  RapidRecovery  = 1'b0,
   parameter type apb_req_t      = logic,
   parameter type apb_resp_t     = logic,
-  parameter bit  SyncRegStates  = 1'b0
+  parameter bit  SyncRegStates  = 1'b0,
+  /// sw_resynch_req_o: 0 = one-cycle pulse, 1 = level, held in TMR_UNLOAD (resync pending)
+  parameter bit  SwResynchReqLevel = 1'b0
 ) (
   input  logic       clk_i,
   input  logic       rst_ni,
@@ -83,7 +85,7 @@ module hmr_tmr_ctrl #(
 
   assign sw_synch_req_o = synch_req & ~synch_req_sent_q;
   assign synch_req_sent_d = synch_req;
-  assign sw_resynch_req_o = resynch_req & ~resynch_req_sent_q;
+  assign sw_resynch_req_o = SwResynchReqLevel ? resynch_req : resynch_req & ~resynch_req_sent_q;
   assign resynch_req_sent_d = resynch_req;
 
   hmr_tmr_regs_reg_top i_tmr_regs (
